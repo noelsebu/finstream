@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <title>ticker-tape | FinStream Dashboard</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" th:href="@{/static/dashboard.css}"/>
+</head>
+<body>
+    <header>
+        <h1>&#9654; ticker-tape</h1>
+        <span id="status-indicator" class="status-up">LIVE</span>
+    </header>
+    <main>
+        <section id="metrics-panel"
+                 hx-get="/fragments/metrics"
+                 hx-trigger="load, every 2s"
+                 hx-swap="innerHTML">
+            <p>Loading metrics…</p>
+        </section>
+        <section id="prices-panel"
+                 hx-get="/fragments/prices"
+                 hx-trigger="load, every 5s"
+                 hx-swap="innerHTML">
+            <p>Loading prices…</p>
+        </section>
+        <section id="event-stream-panel">
+            <h2>Live Event Stream</h2>
+            <ul id="event-list"></ul>
+        </section>
+        <section id="anomalies-panel"
+                 hx-get="/fragments/anomalies"
+                 hx-trigger="load, every 5s"
+                 hx-swap="innerHTML">
+            <p>Loading anomalies…</p>
+        </section>
+    </main>
+    <script th:src="@{/static/dashboard.js}"></script>
+</body>
+</html>

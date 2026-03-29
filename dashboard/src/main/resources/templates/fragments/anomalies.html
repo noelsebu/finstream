@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<div th:fragment="anomalies">
+    <table>
+        <thead>
+            <tr>
+                <th>Timestamp</th>
+                <th>Symbol</th>
+                <th>Expected Range</th>
+                <th>Actual Price</th>
+                <th>Severity</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="a : ${anomalies}" class="anomaly-row">
+                <td th:text="${a.timestamp}">—</td>
+                <td th:text="${a.symbol}">—</td>
+                <td th:text="${a.expectedRange}">—</td>
+                <td th:text="${a.actualPrice}">—</td>
+                <td th:text="${a.severity}">—</td>
+            </tr>
+            <tr th:if="${anomalies == null or anomalies.isEmpty()}">
+                <td colspan="5">No anomalies detected.</td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+</body>
+</html>

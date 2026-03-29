@@ -1,0 +1,95 @@
+/* ticker-tape dashboard — dark mode */
+:root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --green: #3fb950;
+    --red: #f85149;
+    --accent: #58a6ff;
+    --font: 'Courier New', Courier, monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 2rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+}
+
+header h1 { font-size: 1.2rem; color: var(--accent); }
+
+.status-up  { color: var(--green); font-weight: bold; }
+.status-down { color: var(--red); font-weight: bold; }
+
+main {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    padding: 1rem 2rem;
+}
+
+section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1rem;
+}
+
+h2 { color: var(--accent); font-size: 0.9rem; text-transform: uppercase; margin-bottom: 0.75rem; }
+
+#metrics-cards {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5rem;
+}
+
+.card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.75rem;
+    display: flex;
+    flex-direction: column;
+}
+
+.label { color: var(--muted); font-size: 0.75rem; }
+.value { font-size: 1.4rem; font-weight: bold; color: var(--green); }
+
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; color: var(--muted); font-size: 0.75rem; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border); }
+td { padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border); }
+
+.anomaly-row td { color: var(--red); }
+
+#event-list {
+    list-style: none;
+    max-height: 300px;
+    overflow-y: auto;
+    font-size: 0.8rem;
+}
+
+#event-list li {
+    padding: 0.25rem 0;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+}
+
+#event-list li.anomaly { color: var(--red); }
+
+@media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+}

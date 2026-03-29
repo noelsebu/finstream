@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<div th:fragment="metrics" id="metrics-cards">
+    <div class="card">
+        <span class="label">Events/sec</span>
+        <span class="value" th:text="${metrics?.eventsPerSec ?: '—'}">—</span>
+    </div>
+    <div class="card">
+        <span class="label">Latency p50</span>
+        <span class="value" th:text="${metrics?.latencyP50 != null ? metrics.latencyP50 + ' ms' : '—'}">—</span>
+    </div>
+    <div class="card">
+        <span class="label">Latency p99</span>
+        <span class="value" th:text="${metrics?.latencyP99 != null ? metrics.latencyP99 + ' ms' : '—'}">—</span>
+    </div>
+    <div class="card">
+        <span class="label">Consumer Lag</span>
+        <span class="value" th:text="${metrics?.consumerLag ?: '—'}">—</span>
+    </div>
+</div>
+</body>
+</html>

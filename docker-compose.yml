@@ -1,0 +1,67 @@
+version: "3.9"
+
+services:
+  dynamodb:
+    image: amazon/dynamodb-local:2.3.0
+    container_name: ticker-dynamodb
+    ports:
+      - "8000:8000"
+    command: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-inMemory"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8000/shell/ || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  dynamodb-init:
+    image: amazon/aws-cli:2.15.0
+    depends_on:
+      dynamodb:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: dummy
+      AWS_SECRET_ACCESS_KEY: dummy
+      AWS_DEFAULT_REGION: us-east-1
+    volumes:
+      - ./scripts:/scripts
+    entrypoint: ["/bin/sh", "/scripts/dynamodb-init.sh"]
+
+  producer:
+    build:
+      context: .
+      dockerfile: producer/Dockerfile
+    container_name: ticker-producer
+    ports:
+      - "8080:8080"
+    depends_on:
+      dynamodb:
+        condition: service_healthy
+    environment:
+      DYNAMODB_ENDPOINT: http://dynamodb:8000
+
+  consumer:
+    build:
+      context: ./consumer
+      dockerfile: Dockerfile
+    container_name: ticker-consumer
+    ports:
+      - "8081:8081"
+    depends_on:
+      dynamodb:
+        condition: service_healthy
+    environment:
+      DYNAMODB_ENDPOINT: http://dynamodb:8000
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: dashboard/Dockerfile
+    container_name: ticker-dashboard
+    ports:
+      - "8082:8082"
+    depends_on:
+      - producer
+      - consumer
+    environment:
+      PRODUCER_URL: http://producer:8080
+      CONSUMER_URL: http://consumer:8081
