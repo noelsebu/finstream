@@ -1,4 +1,4 @@
-.PHONY: build test run docker-up docker-down loadtest clean
+.PHONY: build test run docker-up docker-down loadtest seed clean
 
 build:
 	./gradlew build
@@ -13,6 +13,9 @@ run:
 	./gradlew :producer:run &
 	(cd consumer && go run ./cmd/consumer) &
 	./gradlew :dashboard:run
+
+seed:
+	DYNAMODB_ENDPOINT=http://localhost:8000 bash scripts/dynamodb-seed.sh
 
 docker-up:
 	docker compose up -d
