@@ -1,12 +1,18 @@
 plugins {
     kotlin("jvm")
     application
+    id("com.github.johnrengelman.shadow") version "8.1.1"
 }
 
 val ktorVersion = "2.3.7"
 
 application {
     mainClass.set("com.tickertape.dashboard.ApplicationKt")
+}
+
+tasks.shadowJar {
+    archiveClassifier.set("")
+    mergeServiceFiles()
 }
 
 dependencies {
@@ -19,7 +25,8 @@ dependencies {
     implementation("io.ktor:ktor-serialization-jackson:$ktorVersion")
     implementation("io.ktor:ktor-server-thymeleaf:$ktorVersion")
     implementation("io.ktor:ktor-server-call-logging:$ktorVersion")
-    // Ktor client (to talk to consumer SSE)
+
+    // Ktor client (polls producer + consumer; proxies SSE)
     implementation("io.ktor:ktor-client-core:$ktorVersion")
     implementation("io.ktor:ktor-client-cio:$ktorVersion")
 
