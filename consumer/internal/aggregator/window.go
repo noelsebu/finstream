@@ -130,3 +130,40 @@ func (a *WindowAggregator) GetLatest(symbol string) []*model.Aggregation {
 	}
 	return results
 }
+
+// GetAll returns the latest aggregations for every tracked symbol.
+func (a *WindowAggregator) GetAll() map[string][]*model.Aggregation {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	now := time.Now()
+	symbols := make(map[string]struct{})
+	for key := range a.windows {
+		// key is "SYMBOL#windowName" — extract symbol
+		for windowName := range windowDurations {
+			sym := key[:len(key)-len("#"+windowName)]
+			symbols[sym] = struct{}{}
+		}
+	}
+
+	out := make(map[string][]*model.Aggregation, len(symbols))
+	for sym := range symbols {
+		var results []*model.Aggregation
+		for windowName, dur := range windowDurations {
+			key := sym + "#" + windowName
+			w, ok := a.windows[key]
+			if !ok {
+				continue
+			}
+			w.prune(now.Add(-dur))
+			agg := w.aggregate(sym, windowName, now.Add(-dur), now)
+			if agg != nil {
+				results = append(results, agg)
+			}
+		}
+		if len(results) > 0 {
+			out[sym] = results
+		}
+	}
+	return out
+}

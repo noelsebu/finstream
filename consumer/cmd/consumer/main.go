@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -25,10 +26,35 @@ import (
 )
 
 var (
-	sseClients  = make(map[chan string]struct{})
-	sseRegister = make(chan chan string, 64)
+	sseRegister  = make(chan chan string, 64)
 	sseBroadcast = make(chan string, 512)
 )
+
+// anomalyStore is a bounded ring buffer of recent anomaly alerts.
+type anomalyStore struct {
+	mu      sync.Mutex
+	recent  []*model.AnomalyAlert
+	maxSize int
+}
+
+func newAnomalyStore(max int) *anomalyStore { return &anomalyStore{maxSize: max} }
+
+func (s *anomalyStore) add(a *model.AnomalyAlert) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.recent = append(s.recent, a)
+	if len(s.recent) > s.maxSize {
+		s.recent = s.recent[len(s.recent)-s.maxSize:]
+	}
+}
+
+func (s *anomalyStore) all() []*model.AnomalyAlert {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]*model.AnomalyAlert, len(s.recent))
+	copy(out, s.recent)
+	return out
+}
 
 func main() {
 	zerolog.TimeFieldFormat = zerolog.TimeFormatUnix
@@ -57,8 +83,10 @@ func main() {
 	agg := aggregator.NewWindowAggregator()
 	det := anomaly.NewDetector()
 	writer := dynamo.NewWriter(dynamoClient)
+	alerts := newAnomalyStore(100)
 
 	var avgLatencyMs atomic.Int64
+	var lastSeqID atomic.Int64
 
 	go sseDispatcher()
 
@@ -74,12 +102,28 @@ func main() {
 		processed, duplicates := proc.Stats()
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]interface{}{
-			"eventsProcessed":    processed,
-			"duplicatesSkipped":  duplicates,
-			"anomaliesDetected":  det.TotalDetected(),
+			"eventsProcessed":     processed,
+			"duplicatesSkipped":   duplicates,
+			"anomaliesDetected":   det.TotalDetected(),
 			"avgProcessLatencyMs": avgLatencyMs.Load(),
-			"dynamoWrites":       writer.WriteCount(),
+			"dynamoWrites":        writer.WriteCount(),
 		})
+	})
+
+	// GET /aggregations?symbol=BTC-USD  (omit param for all symbols)
+	r.Get("/aggregations", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if sym := r.URL.Query().Get("symbol"); sym != "" {
+			json.NewEncoder(w).Encode(agg.GetLatest(sym))
+		} else {
+			json.NewEncoder(w).Encode(agg.GetAll())
+		}
+	})
+
+	// GET /anomalies — last 100 alerts
+	r.Get("/anomalies", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(alerts.all())
 	})
 
 	r.Post("/events", func(w http.ResponseWriter, r *http.Request) {
@@ -98,15 +142,27 @@ func main() {
 				continue
 			}
 
-			// Aggregations
-			agg.Add(processed)
+			// Sliding-window aggregations → persist each to DynamoDB
+			for _, a := range agg.Add(processed) {
+				if err := writer.WriteAggregation(ctx, a); err != nil {
+					log.Error().Err(err).Str("symbol", a.Symbol).Msg("aggregation write failed")
+				}
+			}
 
 			// Anomaly detection
 			alert := det.Check(processed)
 
-			// DynamoDB writes
+			// Raw event → DynamoDB (conditional put, idempotent)
 			if err := writer.WriteEvent(ctx, processed); err != nil {
 				log.Error().Err(err).Str("eventId", processed.EventID).Msg("DynamoDB write failed")
+			}
+
+			// Advance consumer offset
+			if processed.SequenceID > lastSeqID.Load() {
+				lastSeqID.Store(processed.SequenceID)
+				if err := writer.UpdateOffset(ctx, "consumer-0", processed.SequenceID); err != nil {
+					log.Error().Err(err).Msg("offset update failed")
+				}
 			}
 
 			// SSE broadcast
@@ -117,6 +173,7 @@ func main() {
 			}
 
 			if alert != nil {
+				alerts.add(alert)
 				alertPayload, _ := json.Marshal(alert)
 				select {
 				case sseBroadcast <- string(alertPayload):
