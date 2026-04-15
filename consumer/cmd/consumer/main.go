@@ -26,8 +26,9 @@ import (
 )
 
 var (
-	sseRegister  = make(chan chan string, 64)
-	sseBroadcast = make(chan string, 512)
+	sseRegister   = make(chan chan string, 64)
+	sseUnregister = make(chan chan string, 64)
+	sseBroadcast  = make(chan string, 512)
 )
 
 // anomalyStore is a bounded ring buffer of recent anomaly alerts.
@@ -201,6 +202,7 @@ func main() {
 		ch := make(chan string, 64)
 		sseRegister <- ch
 		defer func() {
+			sseUnregister <- ch
 			close(ch)
 		}()
 
@@ -237,12 +239,14 @@ func sseDispatcher() {
 		select {
 		case ch := <-sseRegister:
 			clients[ch] = struct{}{}
+		case ch := <-sseUnregister:
+			delete(clients, ch)
 		case msg := <-sseBroadcast:
 			for ch := range clients {
 				select {
 				case ch <- msg:
 				default:
-					// slow client — drop
+					// slow client — drop and unregister
 					delete(clients, ch)
 				}
 			}

@@ -1,19 +1,18 @@
 package model
 
 import (
-	"math/big"
 	"time"
 )
 
 type FinancialEvent struct {
-	EventID    string     `json:"eventId"`
-	Symbol     string     `json:"symbol"`
-	Price      *big.Float `json:"price"`
-	Volume     *big.Float `json:"volume,omitempty"`
-	Source     string     `json:"source"`
-	Timestamp  time.Time  `json:"timestamp"`
-	SequenceID int64      `json:"sequenceId"`
-	EventType  string     `json:"eventType"`
+	EventID    string    `json:"eventId"`
+	Symbol     string    `json:"symbol"`
+	Price      float64   `json:"price"`
+	Volume     float64   `json:"volume,omitempty"`
+	Source     string    `json:"source"`
+	Timestamp  time.Time `json:"timestamp"`
+	SequenceID int64     `json:"sequenceId"`
+	EventType  string    `json:"eventType"`
 }
 
 type AnomalyAlert struct {

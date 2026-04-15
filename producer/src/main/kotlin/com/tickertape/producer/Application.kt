@@ -12,6 +12,7 @@ import io.ktor.server.engine.*
 import io.ktor.server.netty.*
 import io.ktor.server.plugins.callloging.*
 import io.ktor.server.plugins.contentnegotiation.*
+import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import kotlinx.coroutines.CoroutineScope
@@ -19,7 +20,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
 fun main() {
-    embeddedServer(Netty, port = 8080, module = Application::module).start(wait = true)
+    val port = System.getenv("PORT")?.toIntOrNull() ?: 8090
+    embeddedServer(Netty, port = port, module = Application::module).start(wait = true)
 }
 
 fun Application.module() {
@@ -45,6 +47,10 @@ fun Application.module() {
     )
 
     val relay = HttpRelay(broker)
+    val consumerUrl = System.getenv("CONSUMER_URL")
+    if (!consumerUrl.isNullOrBlank()) {
+        relay.register("$consumerUrl/events", ProducerService.TOPIC)
+    }
     relay.start(appScope)
     producerService.start(appScope)
 
@@ -63,8 +69,11 @@ fun Application.module() {
             call.respond(broker.metrics())
         }
         post("/relay/register") {
-            // Delegated to HttpRelay; body: { "url": "...", "topic": "..." }
-            call.respond(mapOf("registered" to true))
+            val body = call.receive<Map<String, String>>()
+            val url = body["url"] ?: return@post call.respond(mapOf("error" to "missing url"))
+            val topic = body["topic"] ?: ProducerService.TOPIC
+            relay.register(url, topic)
+            call.respond(mapOf("registered" to true, "url" to url, "topic" to topic))
         }
     }
 }

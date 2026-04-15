@@ -31,7 +31,7 @@ func NewWriter(client *dynamodb.Client) *Writer {
 
 // WriteEvent writes a raw FinancialEvent using conditional put (idempotent).
 func (w *Writer) WriteEvent(ctx context.Context, event *model.FinancialEvent) error {
-	price, _ := event.Price.Float64()
+	price := event.Price
 	sk := fmt.Sprintf("%s#%d", event.Timestamp.Format(time.RFC3339Nano), event.SequenceID)
 	ttl := event.Timestamp.Add(1 * time.Hour).Unix()
 

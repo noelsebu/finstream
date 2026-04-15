@@ -2,29 +2,33 @@
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
 <body>
 <div th:fragment="anomalies">
-    <table>
-        <thead>
-            <tr>
-                <th>Timestamp</th>
-                <th>Symbol</th>
-                <th>Expected Range</th>
-                <th>Actual Price</th>
-                <th>Severity</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr th:each="a : ${anomalies}" class="anomaly-row">
-                <td th:text="${a.timestamp}">—</td>
-                <td th:text="${a.symbol}">—</td>
-                <td th:text="${a.expectedRange}">—</td>
-                <td th:text="${a.actualPrice}">—</td>
-                <td th:text="${a.severity}">—</td>
-            </tr>
-            <tr th:if="${anomalies == null or anomalies.isEmpty()}">
-                <td colspan="5">No anomalies detected.</td>
-            </tr>
-        </tbody>
-    </table>
+    <div class="panel-title">Anomaly Alerts</div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th style="text-align:left">Timestamp</th>
+                    <th style="text-align:left">Symbol</th>
+                    <th>Expected Range</th>
+                    <th>Actual Price</th>
+                    <th>Severity</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="a : ${anomalies}" class="anomaly-row">
+                    <td style="text-align:left" th:text="${a.timestamp}">—</td>
+                    <td style="text-align:left;color:var(--accent)" th:text="${a.symbol}">—</td>
+                    <td th:text="${a.expectedRange}">—</td>
+                    <td th:text="${a.actualPrice}">—</td>
+                    <td th:text="${a.severity}"
+                        th:classappend="${a.severity == 'HIGH' ? 'sev-high' : (a.severity == 'MEDIUM' ? 'sev-medium' : 'sev-low')}">—</td>
+                </tr>
+                <tr th:if="${anomalies == null or anomalies.isEmpty()}" class="empty-row">
+                    <td colspan="5" style="color:var(--muted)">No anomalies detected.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
 </div>
 </body>
 </html>

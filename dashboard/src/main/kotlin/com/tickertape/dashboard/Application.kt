@@ -15,6 +15,7 @@ import io.ktor.server.engine.*
 import io.ktor.server.netty.*
 import io.ktor.server.plugins.callloging.*
 import io.ktor.server.plugins.contentnegotiation.*
+import io.ktor.server.http.content.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import io.ktor.server.thymeleaf.*
@@ -72,14 +73,17 @@ object DashboardState {
     val velocities  = ConcurrentHashMap<String, Double>()
     val recentAnomalies = CopyOnWriteArrayList<AnomalyRow>()
 
-    private val totalEvents   = LongAdder()
-    private val startMs       = AtomicLong(System.currentTimeMillis())
+    private val totalEvents    = LongAdder()
+    private val consumerEvents = AtomicLong(0)
+    private val startMs        = AtomicLong(System.currentTimeMillis())
     private val latencySamples = CopyOnWriteArrayList<Long>()
 
     fun setTotalPublished(n: Long) {
         totalEvents.reset()
         totalEvents.add(n)
     }
+
+    fun setConsumerProcessed(n: Long) { consumerEvents.set(n) }
 
     fun recordLatency(ms: Long) {
         latencySamples.add(ms)
@@ -104,7 +108,9 @@ object DashboardState {
         val p99 = if (sorted.isEmpty()) "—" else "${sorted[(sorted.size * 0.99).toInt().coerceAtMost(sorted.size - 1)]} ms"
         val elapsedSec = ((System.currentTimeMillis() - startMs.get()) / 1000.0).coerceAtLeast(1.0)
         val eps = "%.1f".format(totalEvents.sum() / elapsedSec)
-        return MetricsView(eventsPerSec = eps, latencyP50 = p50, latencyP99 = p99, consumerLag = "—")
+        val lag = (totalEvents.sum() - consumerEvents.get()).coerceAtLeast(0)
+        val lagStr = if (totalEvents.sum() == 0L) "—" else "$lag"
+        return MetricsView(eventsPerSec = eps, latencyP50 = p50, latencyP99 = p99, consumerLag = lagStr)
     }
 }
 
@@ -124,9 +130,7 @@ fun startPolling(scope: CoroutineScope, httpClient: HttpClient) {
                 val body = httpClient.get("$producerUrl/metrics").bodyAsText()
                 val node = mapper.readTree(body)
                 val published = node["eventsPublished"]?.longValue() ?: 0L
-                val latency   = node["avgPublishLatencyMs"]?.longValue() ?: 0L
                 DashboardState.setTotalPublished(published)
-                if (latency > 0) DashboardState.recordLatency(latency)
             }.onFailure { logger.debug("producer metrics poll failed: {}", it.message) }
             delay(3_000)
         }
@@ -152,6 +156,20 @@ fun startPolling(scope: CoroutineScope, httpClient: HttpClient) {
                 }
             }.onFailure { logger.debug("consumer aggregations poll failed: {}", it.message) }
             delay(5_000)
+        }
+    }
+
+    scope.launch(Dispatchers.IO) {
+        while (isActive) {
+            runCatching {
+                val body = httpClient.get("$consumerUrl/stats").bodyAsText()
+                val node = mapper.readTree(body)
+                val processed = node["eventsProcessed"]?.longValue() ?: 0L
+                val latencyMs = node["avgProcessLatencyMs"]?.longValue() ?: 0L
+                DashboardState.setConsumerProcessed(processed)
+                if (latencyMs > 0) DashboardState.recordLatency(latencyMs)
+            }.onFailure { logger.debug("consumer stats poll failed: {}", it.message) }
+            delay(3_000)
         }
     }
 
@@ -211,6 +229,7 @@ fun Application.module() {
     environment.monitor.subscribe(ApplicationStopped) { httpClient.close() }
 
     routing {
+        staticResources("/static", "static")
         get("/") {
             call.respond(ThymeleafContent("index", emptyMap()))
         }

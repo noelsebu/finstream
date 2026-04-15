@@ -84,7 +84,7 @@ var windowDurations = map[string]time.Duration{
 }
 
 func (a *WindowAggregator) Add(event *model.FinancialEvent) []*model.Aggregation {
-	price, _ := event.Price.Float64()
+	price := event.Price
 
 	a.mu.Lock()
 	defer a.mu.Unlock()

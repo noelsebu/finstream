@@ -2,31 +2,35 @@
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
 <body>
 <div th:fragment="prices">
-    <table>
-        <thead>
-            <tr>
-                <th>Symbol</th>
-                <th>Last Price</th>
-                <th>10s Avg</th>
-                <th>30s Avg</th>
-                <th>60s Avg</th>
-                <th>Velocity</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr th:each="p : ${prices}">
-                <td th:text="${p.symbol}">—</td>
-                <td th:text="${p.lastPrice}">—</td>
-                <td th:text="${p.avg10s}">—</td>
-                <td th:text="${p.avg30s}">—</td>
-                <td th:text="${p.avg60s}">—</td>
-                <td th:text="${p.velocity}">—</td>
-            </tr>
-            <tr th:if="${prices == null or prices.isEmpty()}">
-                <td colspan="6">No data yet…</td>
-            </tr>
-        </tbody>
-    </table>
+    <div class="panel-title">Market Prices</div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Symbol</th>
+                    <th>Last Price</th>
+                    <th>10s Avg</th>
+                    <th>30s Avg</th>
+                    <th>60s Avg</th>
+                    <th>Velocity</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="p : ${prices}">
+                    <td th:text="${p.symbol}">—</td>
+                    <td th:text="${p.lastPrice}">—</td>
+                    <td th:text="${p.avg10s}">—</td>
+                    <td th:text="${p.avg30s}">—</td>
+                    <td th:text="${p.avg60s}">—</td>
+                    <td th:text="${p.velocity}"
+                        th:classappend="${p.velocity != null and p.velocity.startsWith('+') ? 'vel-pos' : (p.velocity != null and p.velocity.startsWith('-') ? 'vel-neg' : 'vel-neu')}">—</td>
+                </tr>
+                <tr th:if="${prices == null or prices.isEmpty()}" class="empty-row">
+                    <td colspan="6">Waiting for price data…</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
 </div>
 </body>
 </html>

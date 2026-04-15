@@ -51,7 +51,7 @@ func NewDetector() *Detector {
 
 // Check adds the event's price to rolling history and returns an AnomalyAlert if anomalous.
 func (d *Detector) Check(event *model.FinancialEvent) *model.AnomalyAlert {
-	price, _ := event.Price.Float64()
+	price := event.Price
 
 	d.mu.Lock()
 	defer d.mu.Unlock()
